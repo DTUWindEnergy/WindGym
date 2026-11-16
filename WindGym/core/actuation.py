@@ -12,6 +12,20 @@ from __future__ import annotations
 import numpy as np
 
 
+def yaw_action_budget(action, *, yaw_step_env: float, deadband: float = 0.0):
+    """Yaw change (deg) an agent action asks for over one env step ("yaw" method).
+
+    The action in [-1, 1] is a fraction of ``yaw_step_env``. With ``deadband``
+    > 0 an action of magnitude below it is ignored (no yaw change); larger
+    actions are used unchanged. The budget is then spent one sim step at a
+    time by ``step_yaw_command``.
+    """
+    action = np.asarray(action)
+    if deadband > 0:
+        action = np.where(np.abs(action) < deadband, 0.0, action).astype(action.dtype)
+    return action * yaw_step_env
+
+
 def step_yaw_command(
     method: str,
     action,

@@ -71,6 +71,7 @@ SETTINGS_ATTRS = {
     "track_obs_error_history",
     "track_obs_error_scale",
     "yaw_deadband",
+    "yaw_action_deadband",
     "share_reference",
     "share_mapping",
     "yaw_hold_s",
@@ -144,6 +145,7 @@ def test_settings_values_and_defaults():
     assert isinstance(s.track_obs_preview, int)
     assert s.track_obs_error_integral_tau is None and s.track_obs_error_history == 0
     assert s.track_obs_error_scale == 0.05 and s.yaw_deadband == 0.0
+    assert s.yaw_action_deadband == 0.0
     assert s.share_reference == "observed"
     assert s.share_mapping == "raw" and s.yaw_hold_s == 0.0 and s.derate_penalty_tau_s == 0.0
     assert s.derate_mes == {
@@ -185,6 +187,9 @@ def test_derate_mes_defaults_follow_derate_action():
         ({"share_reference": "future"}, "share_reference must be 'observed' or 'scored'"),
         ({"share_mapping": "bogus"}, "share_mapping must be 'raw' or 'tilt'"),
         ({"share_mapping": "tilt"}, "share_mapping 'tilt' needs derate_method 'share'"),
+        ({"yaw_action_deadband": -0.1, "ActionMethod": "yaw"}, "yaw_action_deadband must be"),
+        ({"yaw_action_deadband": 1.0, "ActionMethod": "yaw"}, "yaw_action_deadband must be"),
+        ({"yaw_action_deadband": 0.15}, "yaw_action_deadband needs ActionMethod 'yaw'"),
         ({"yaw_hold_s": -1}, "yaw_hold_s must be"),
         ({"yaw_hold_s": 10, "ActionMethod": "yaw"}, "yaw_hold_s needs ActionMethod 'wind'"),
         ({"derate_penalty_tau_s": -1}, "derate_penalty_tau_s must be"),

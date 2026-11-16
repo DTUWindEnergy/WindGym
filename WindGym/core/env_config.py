@@ -119,6 +119,7 @@ class EnvSettings:
     track_obs_error_history: int = 0
     track_obs_error_scale: float = 0.05
     yaw_deadband: float = 0.0
+    yaw_action_deadband: float = 0.0
     share_reference: str = "observed"
     share_mapping: str = "raw"
     yaw_hold_s: float = 0.0
@@ -382,6 +383,19 @@ def parse_env_settings(config: Dict[str, Any]) -> EnvSettings:
     if s.yaw_hold_s > 0 and s.ActionMethod != "wind":
         raise ValueError(
             f"yaw_hold_s needs ActionMethod 'wind', got {s.ActionMethod!r}"
+        )
+
+    # Yaw action deadband ("yaw" ActionMethod, agent farm only): an action of
+    # magnitude below yaw_action_deadband (a fraction of the [-1, 1] action,
+    # i.e. of yaw_step_env) gives no yaw change. 0 = off.
+    s.yaw_action_deadband = float(config.get("yaw_action_deadband", 0.0))
+    if not 0 <= s.yaw_action_deadband < 1:
+        raise ValueError(
+            f"yaw_action_deadband must be in [0, 1), got {s.yaw_action_deadband}"
+        )
+    if s.yaw_action_deadband > 0 and s.ActionMethod != "yaw":
+        raise ValueError(
+            f"yaw_action_deadband needs ActionMethod 'yaw', got {s.ActionMethod!r}"
         )
 
     # Derate-change penalty on a first-order low-pass (time constant in s) of

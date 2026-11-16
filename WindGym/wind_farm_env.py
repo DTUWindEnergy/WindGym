@@ -35,6 +35,7 @@ from .core.actuation import (
     compute_derate,
     shares_from_action,
     step_yaw_command,
+    yaw_action_budget,
 )
 from .core.renderer import WindFarmRenderer
 from .core.baseline_manager import BaselineManager
@@ -1483,8 +1484,10 @@ class WindFarmEnv(gym.Env):
         # If in "yaw" mode, we have an action budget that spans the env step.
         # Only the first n_turb entries are yaw; the rest (if any) are derate.
         if apply_agent_action and self.yaw_action and self.ActionMethod == "yaw":
-            self.action_remaining = (
-                action[: self.n_turb] * self.yaw_step_env
+            self.action_remaining = yaw_action_budget(
+                action[: self.n_turb],
+                yaw_step_env=self.yaw_step_env,
+                deadband=self.yaw_action_deadband,
             )  # total budget for this env step
 
         # Stepwise derating: snapshot the derate at env-step start so the

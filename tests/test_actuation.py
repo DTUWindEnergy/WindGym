@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from WindGym.core.actuation import (
+    yaw_action_budget,
     allocate_deficit,
     compute_derate,
     latch_yaw_action,
@@ -236,3 +237,21 @@ def test_lowpass_step_by_hand():
     np.testing.assert_allclose(out, [0.5, 0.5])
     out = lowpass_step(out, np.array([1.0, 0.0]), dt=5.0 * np.log(2.0), tau=5.0)
     np.testing.assert_allclose(out, [0.75, 0.25])
+
+
+def test_yaw_action_budget_scales_the_action_by_the_env_step():
+    out = yaw_action_budget(np.array([1.0, -0.5, 0.0]), yaw_step_env=2.5)
+    np.testing.assert_allclose(out, [2.5, -1.25, 0.0])
+
+
+def test_yaw_action_budget_deadband_ignores_small_actions():
+    a = np.array([0.149, -0.149, 0.15, -0.15, 0.6, 0.0])
+    out = yaw_action_budget(a, yaw_step_env=2.5, deadband=0.15)
+    # below the threshold: no yaw change; at or above it the action is used unchanged
+    np.testing.assert_allclose(out, [0.0, 0.0, 0.375, -0.375, 1.5, 0.0])
+
+
+def test_yaw_action_budget_does_not_modify_the_action():
+    a = np.array([0.1, 0.9])
+    yaw_action_budget(a, yaw_step_env=2.5, deadband=0.15)
+    np.testing.assert_array_equal(a, [0.1, 0.9])
