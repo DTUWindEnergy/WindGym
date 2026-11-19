@@ -115,5 +115,8 @@ The WindGym codebase was initiated before the widespread adoption of large langu
 
 For this paper, AI tools were used to provide feedback on clarity and wording during the drafting process. Grammarly was used for grammar and style checking. No content was generated wholesale by AI without human review and revision.
 
+# Acknowledgements
+
+This study is supported by the IntelliWind project, funded through the EU MSCA Doctoral Networks programme with grant number 101168725. The support is greatly appreciated.
 
 # References
