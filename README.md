@@ -212,6 +212,16 @@ For a list of research that uses WindGym — and how to add yours — see the
 
 ---
 
+## Acknowledgements
+
+<img align="left" src="assets/eu_flag.jpg" alt="Flag of the European Union" width="100">
+
+The IntelliWind project has received funding from the European Union's Horizon Europe research and innovation programme under the Marie Skłodowska-Curie grant agreement No. 101168725.
+
+<br clear="left"/>
+
+---
+
 ## Support
 
 - **Documentation**: https://sys.pages.windenergy.dtu.dk/windgym/
