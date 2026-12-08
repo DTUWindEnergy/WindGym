@@ -143,6 +143,10 @@ class WindFarmEnvMulti(ParallelEnv, WindFarmEnv):
         # [turb_0 | turb_1 | ... | farm (+ tracking)], used to rebuild the
         # per-agent observations from the parent's obs on the truncating step
         # (when farm_measurements has already been torn down).
+        if self.derate_action and not self.yaw_action and not self.derate_mask.all():
+            raise ValueError(
+                "derate_turbines with yaw_action=False would leave agents without actions"
+            )
         self._turb_obs_widths = [
             tm.observed_variables() for tm in self.farm_measurements.turb_mes
         ]
@@ -369,10 +373,12 @@ class WindFarmEnvMulti(ParallelEnv, WindFarmEnv):
         # env expects them grouped by variable: [yaw_0..yaw_n | derate_0..derate_n]
         # (or a single group when act_var == 1). Index by self.agents so the
         # mapping is by agent name, not by the dict's insertion order.
-        act_mat = np.array(
-            [np.atleast_1d(actions[a])[: self.act_var] for a in self.agents],
-            dtype=np.float32,
-        )  # (n_agents, act_var)
+        # Agents of turbines outside derate_turbines send [yaw] only: their
+        # derate slot is padded with 0 and masked off by the parent env.
+        act_mat = np.zeros((len(self.agents), self.act_var), dtype=np.float32)
+        for r, a in enumerate(self.agents):
+            v = np.atleast_1d(actions[a])[: self._agent_act_dim(a)]
+            act_mat[r, : v.size] = v  # (n_agents, act_var)
         all_action = act_mat.T.reshape(-1)
 
         # Call the parent WindFarmEnv's step method
@@ -445,9 +451,17 @@ class WindFarmEnvMulti(ParallelEnv, WindFarmEnv):
 
     # Action space should be defined here.
     # If your spaces change over time, remove this line (disable caching).
+    def _agent_act_dim(self, agent):
+        """act_var, minus the derate entry for turbines outside derate_turbines."""
+        if self.derate_action and not self.derate_mask[self.agent_name_mapping[agent]]:
+            return self.act_var - 1
+        return self.act_var
+
     @functools.lru_cache(maxsize=None)
     def action_space(self, agent):
-        return Box(low=-1.0, high=1.0, shape=(self.act_var,), dtype=np.float32)
+        return Box(
+            low=-1.0, high=1.0, shape=(self._agent_act_dim(agent),), dtype=np.float32
+        )
         # return self._action_spaces[agent]
 
     def close(self):

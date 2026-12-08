@@ -296,6 +296,52 @@ def test_multi_env_action_packing(derating_turbine):
     env.close()
 
 
+@pytest.mark.integration
+def test_derate_turbines_drops_last_turbine(derating_turbine):
+    """derate_turbines=[0, 1]: the last agent gets a yaw-only action and its
+    turbine never derates; the others keep [yaw, derate]."""
+    env = make_env(
+        derating_turbine,
+        env_cls=WindFarmEnvMulti,
+        config=make_env_config(derate_turbines=[0, 1]),
+    )
+    env.reset(seed=0)
+    agents = env.possible_agents
+    assert [env.action_space(a).shape for a in agents] == [(2,), (2,), (1,)]
+
+    actions = {a: np.array([0.0, 1.0], dtype=np.float32) for a in agents[:2]}
+    actions[agents[2]] = np.array([0.0], dtype=np.float32)
+    env.step(actions)
+    np.testing.assert_allclose(env.current_derate, [0.8, 0.8, 0.0], atol=1e-6)
+
+    # a full-width action for the masked agent is ignored too
+    actions[agents[2]] = np.array([0.0, 1.0], dtype=np.float32)
+    env.step(actions)
+    np.testing.assert_allclose(env.current_derate, [0.8, 0.8, 0.0], atol=1e-6)
+    env.close()
+
+
+@pytest.mark.integration
+def test_derate_turbines_single_agent_masks(derating_turbine):
+    """The flat single-agent action keeps all derate entries; masked ones are no-ops."""
+    env = make_env(derating_turbine, config=make_env_config(derate_turbines=[1]))
+    env.reset(seed=0)
+    assert env.action_space.shape == (6,)
+    env.step(np.array([0, 0, 0, 1, 1, 1], dtype=np.float32))
+    np.testing.assert_allclose(env.current_derate, [0.0, 0.8, 0.0], atol=1e-6)
+    env.close()
+
+
+def test_derate_turbines_out_of_range_raises(derating_turbine):
+    with pytest.raises(ValueError, match="out of range"):
+        make_env(derating_turbine, config=make_env_config(derate_turbines=[0, 3]))
+
+
+def test_derate_turbines_must_be_indices(derating_turbine):
+    with pytest.raises(ValueError, match="list of turbine indices"):
+        make_env(derating_turbine, config=make_env_config(derate_turbines="T3"))
+
+
 # ---------------------------------------------------------------------------
 # Rated-power reference (derate_reference="rated")
 # ---------------------------------------------------------------------------

@@ -61,6 +61,7 @@ SETTINGS_ATTRS = {
     "derate_method",
     "derate_step_env",
     "derate_step_sim",
+    "derate_turbines",
     "track_reward_type",
     "track_sigma",
     "track_ref_range",

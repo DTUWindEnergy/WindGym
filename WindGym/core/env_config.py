@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+import numpy as np
 import yaml
 
 from .mes_class import FarmMes
@@ -108,6 +109,7 @@ class EnvSettings:
     derate_method: str = "absolute"
     derate_step_env: float = 0.1
     derate_step_sim: Optional[float] = None
+    derate_turbines: Optional[list] = None
     # power tracking
     track_reward_type: str = "abs"
     track_sigma: float = 0.1
@@ -260,6 +262,16 @@ def parse_env_settings(config: Dict[str, Any]) -> EnvSettings:
     s.derate_step_sim = config.get("derate_step_sim", None)
     if s.derate_step_sim is not None and s.derate_step_sim <= 0:
         raise ValueError("derate_step_sim must be positive (or None)")
+    # Turbine indices that may derate (None = all). The others keep setpoint 1;
+    # in the multi-agent env their agents get no derate action at all.
+    dt = config.get("derate_turbines", None)
+    if dt is not None:
+        if isinstance(dt, (str, bytes)) or not all(
+            isinstance(i, (int, np.integer)) and not isinstance(i, bool) for i in dt
+        ):
+            raise ValueError("derate_turbines must be a list of turbine indices (or None)")
+        dt = sorted({int(i) for i in dt})
+    s.derate_turbines = dt
 
     # Power tracking (optional section; only consumed when Track_power is
     # True). Track_reward selects the reward shape, track_sigma the width

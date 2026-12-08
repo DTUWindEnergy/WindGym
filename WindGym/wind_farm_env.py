@@ -340,6 +340,19 @@ class WindFarmEnv(gym.Env):
 
         self.n_turb = len(x_pos)  # The number of turbines
 
+        # Which turbines may derate (config derate_turbines; None = all). The
+        # flat action keeps a derate entry per turbine; masked ones are ignored
+        # (setpoint stays 1). The multi-agent env drops them from the agent's action.
+        self.derate_mask = np.ones(self.n_turb, dtype=bool)
+        if self.derate_action and self.derate_turbines is not None:
+            bad = [i for i in self.derate_turbines if not 0 <= i < self.n_turb]
+            if bad:
+                raise ValueError(
+                    f"derate_turbines {bad} out of range for {self.n_turb} turbines"
+                )
+            self.derate_mask[:] = False
+            self.derate_mask[self.derate_turbines] = True
+
         # Sets the yaw init method. If Random, then the yaw angles will be random. Else they will be zeros
         # Use yaw_init parameter if provided, otherwise use value from config
         yaw_init_method = yaw_init if yaw_init is not None else self.yaw_init
@@ -1484,6 +1497,9 @@ class WindFarmEnv(gym.Env):
             step_sim=self.derate_step_sim,
             hawc2=self.HTC_path is not None,
         )
+        # turbines outside derate_turbines never derate
+        self.derate_command = np.where(self.derate_mask, self.derate_command, 0.0)
+        derate = np.where(self.derate_mask, derate, 0.0)
         self.current_derate = derate
 
         if self.backend == "dynamiks":
