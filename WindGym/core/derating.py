@@ -107,17 +107,20 @@ def check_turbine_supports_derating(turbine):
         )
 
 
-def add_hawc2_derate_sensor(wts, n_turb):
+def add_hawc2_derate_sensor(wts, n_turb, slot=2):
     """Register the exposed 'derate' sensor on a HAWC2 turbine set *wts*.
 
-    The DTUWEC derate controller reads "general variable 2" as the derate
+    The derate controller reads HAWC2 "general variable <slot>" as the derate
     percentage dr% (100 = no derating), so the sensor absorbs the
     d <-> dr% = (1 - d) * 100 mapping: env-side the derate is a fraction d
-    in [0, 1], same as the PyWake turbine.
+    in [0, 1], same as the PyWake turbine. *slot* must match the htc (the
+    shipped DTU10mw_derate.htc uses 2) and must not be one the flow coupling
+    writes every step (HubWindFreeWindCoupling: 1-3).
     """
+    slot = int(slot)
     wts.add_sensor(
         name="derate_getter",
-        getter="general variable 2 100;",
+        getter=f"general variable {slot} 100;",
         expose=False,
     )
     wts.add_sensor(
@@ -126,7 +129,7 @@ def add_hawc2_derate_sensor(wts, n_turb):
         # .tolist(): MultiH2Lib only distributes plain lists across
         # its per-turbine subprocesses (same as the yaw setter).
         setter=lambda wt, value: wt.h2.set_variable_sensor_value(
-            2,
+            slot,
             (100.0 * (1.0 - np.asarray(value, dtype=np.float64))).tolist(),
         ),
         expose=True,

@@ -302,6 +302,23 @@ def test_derate_sensor_registration_and_mapping(derate_htc, mock_hawc2_wind_turb
 
 
 @pytest.mark.unit
+def test_derate_sensor_slot_is_configurable(derate_htc, mock_hawc2_wind_turbines):
+    # slots 1-3 carry the hub wind (HubWindFreeWindCoupling), so an htc may read
+    # dr% from another general variable; the sensor must write and read that one
+    env = make_env(derate_htc, hawc2_derate_slot=5)
+    call = get_derate_sensor_call(env.wts)
+    wt = MagicMock()
+    call.kwargs["setter"](wt, np.array([0.15, 0.0]))
+    (channel, values), _ = wt.h2.set_variable_sensor_value.call_args
+    assert channel == 5
+    np.testing.assert_allclose(values, [85.0, 100.0])
+    getters = [c.kwargs.get("getter") for c in env.wts.add_sensor.call_args_list
+               if c.kwargs.get("name") == "derate_getter"]
+    assert getters == ["general variable 5 100;"]
+    env.close()
+
+
+@pytest.mark.unit
 def test_derate_sensor_initialized_to_zero(derate_htc, mock_hawc2_wind_turbines):
     env = make_env(derate_htc)
     np.testing.assert_array_equal(env.wts.sensors.derate, np.zeros(env.n_turb))

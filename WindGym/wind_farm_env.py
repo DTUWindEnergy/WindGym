@@ -5,6 +5,7 @@ import gymnasium as gym
 import matplotlib.pyplot as plt
 import copy
 import os
+import warnings
 import gc
 import sys
 import socket
@@ -138,6 +139,7 @@ class WindFarmEnv(gym.Env):
         keep_hawc_results: bool = False,  # if True, never delete the HAWC2 res/htc/log folders
         hawc2_yaw_mode: str = "bearing2_slot",  # yaw sensor wiring, must match the htc servo DLL; see core.dwm_defaults.add_hawc2_yaw_sensor
         hawc2_yaw_slot: int = 1,  # HAWC2 general-variable index the servo DLL reads the yaw setpoint from
+        hawc2_derate_slot: int = 2,  # HAWC2 general-variable index the derate controller reads dr% from (derate_action)
         wd_function=None,  # A function that takes in the timestep and returns the wind direction
         power_ref_function=None,  # A function (t_seconds, env) -> reference farm power in W. Only used when Track_power is True; None uses the default constant-setpoint sampler.
         max_turb_move=2,  # The maximum distance that the turbines can move in one timestep. This is used to avoid numerical issues with the DWM solver.
@@ -211,6 +213,7 @@ class WindFarmEnv(gym.Env):
         self.keep_hawc_results = keep_hawc_results
         self.hawc2_yaw_mode = hawc2_yaw_mode
         self.hawc2_yaw_slot = int(hawc2_yaw_slot)
+        self.hawc2_derate_slot = int(hawc2_derate_slot)
         # The farm power reference (W) at the current env step and its preview,
         # maintained by _push_tracking when Track_power is True.
         self.power_setpoint = 0.0
@@ -542,7 +545,19 @@ class WindFarmEnv(gym.Env):
             )
             if self.derate_action:
                 # d <-> dr% mapping and sensor wiring live in core/derating.
-                add_hawc2_derate_sensor(self.wts, self.n_turb)
+                coupled = getattr(self.wts.coupling, "general_variable_uvw", ())
+                if self.hawc2_derate_slot in coupled:
+                    warnings.warn(
+                        f"hawc2_derate_slot={self.hawc2_derate_slot} is one of the general "
+                        f"variables {tuple(coupled)} the flow coupling overwrites with the "
+                        "hub wind every step: the derate commands will not reach the "
+                        "controller. Use an htc that reads dr% from another slot and pass "
+                        "it as hawc2_derate_slot.",
+                        stacklevel=2,
+                    )
+                add_hawc2_derate_sensor(
+                    self.wts, self.n_turb, slot=self.hawc2_derate_slot
+                )
         else:  # If we have no HTC path, use the pywake turbine
             # Rotor-average and TI model per the DWMSetup.
             self.wts = make_wts(
